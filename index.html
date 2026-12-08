@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meine Stimme</title>
+<meta name="claude:search" content="Ein Voice Board für das iPhone: Text eintippen oder eine Kachel antippen, und das Handy spricht den Satz laut aus. Kacheln für schnelle Sätze in Kategorien, eigene Kacheln speichern, Stimme und Tempo wählen, Text groß zeigen. Dunkle Oberfläche im Stil einer iOS-App, ähnlich einer Soundboard- oder Sprachausgabe-App.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stimme">
+<meta name="theme-color" content="#161412">
+<link rel="apple-touch-icon" id="appIcon">
+<link rel="icon" id="favIcon">
+<style>
+/* VOICE: ruhig, direkt, wie eine Apple-App, die man den ganzen Tag benutzt.
+   IDEA: ein Sprechbrett – eine Tafel aus Kacheln, die man antippt statt zu reden.
+   PICTURE: das Kachelbrett selbst, darüber die Eingabe wie ein Nachrichtenfeld.
+   COLOUR+TYPE: dunkles Erdbraun, gedämpfte Erdtöne je Kategorie, Ton als Akzent; New York (Apple-Serif) für Titel, SF für alles andere.
+   LAYOUT: eine Spalte, Eingabe oben, Segment-Steuerung, 2–3 Spalten Kacheln, Einstellungen als Bottom-Sheet. */
+:root{color-scheme:dark;
+  --bg:#161412;--card:#221f1c;--card2:#2c2824;--line:#3a3530;
+  --ink:#f3eee8;--dim:#a79e94;--accent:#d98b6a;--accentInk:#1b120d;
+  --c0:#3a4a40;--c1:#4a3f52;--c2:#4f4232;--c3:#3b4552;
+  --serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:17px/1.4 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.app{max-width:720px;margin:0 auto;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:8px}
+h1{font:700 34px/1.05 var(--serif);margin:0;letter-spacing:.2px}
+.sub{color:var(--dim);font-size:14px;margin-top:4px}
+.txtbtn{background:none;border:0;color:var(--accent);font:500 17px var(--sans);padding:10px 4px;min-height:44px;cursor:pointer}
+button{font-family:var(--sans)}
+button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.compose{background:var(--card);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:12px}
+textarea{width:100%;min-height:92px;resize:none;border:0;background:transparent;color:var(--ink);font:500 22px/1.3 var(--sans);padding:4px 2px}
+textarea::placeholder{color:#6f675f}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+header .row{flex-wrap:nowrap}
+.compose .row{display:grid;grid-template-columns:1fr 1fr}
+.compose .speak{grid-column:1/-1}
+.speak{flex:1 1 140px;min-height:54px;border:0;border-radius:16px;background:var(--accent);color:var(--accentInk);font:600 18px var(--sans);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.speak.on{background:var(--ink)}
+.ghost{min-height:54px;padding:0 16px;border:0;border-radius:16px;background:var(--card2);color:var(--ink);font:500 16px var(--sans);cursor:pointer}
+.ghost:disabled{opacity:.4}
+.hist{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+.hist::-webkit-scrollbar{display:none}
+.chip{flex:none;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);background:none;color:var(--dim);border-radius:999px;padding:8px 14px;font-size:15px;min-height:38px;cursor:pointer}
+
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;gap:2px;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;border:0;background:none;color:var(--dim);font:500 15px var(--sans);padding:9px 14px;border-radius:9px;min-height:40px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card2);color:var(--ink)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,42vw),1fr));gap:10px}
+.tile{position:relative;border:0;border-radius:20px;min-height:96px;padding:14px;text-align:left;color:var(--ink);font:600 18px/1.25 var(--sans);cursor:pointer;display:flex;align-items:flex-end;transition:transform .12s}
+.tile:active{transform:scale(.96)}
+.tile.live{outline:3px solid var(--accent);outline-offset:-3px}
+.tile .x{position:absolute;top:-6px;left:-6px;width:28px;height:28px;border-radius:50%;background:#e5534b;color:#fff;border:2px solid var(--bg);font:700 18px/22px var(--sans);text-align:center;display:none}
+.editing .tile .x{display:block}
+.editing .tile{animation:wob .3s ease-in-out infinite alternate}
+@keyframes wob{from{transform:rotate(-.8deg)}to{transform:rotate(.8deg)}}
+.add{border:1.5px dashed var(--line);background:none;color:var(--dim);font-weight:500;align-items:center;justify-content:center;text-align:center}
+.empty{color:var(--dim);font-size:15px;padding:8px 2px}
+
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:22px 22px 0 0;max-width:720px;margin:0 auto;padding:10px max(20px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px;max-height:85vh;overflow-y:auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(100%)}}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
+.sheet h2{font:700 22px var(--serif);margin:0;display:flex;justify-content:space-between;align-items:center}
+.field{display:flex;flex-direction:column;gap:8px}
+.field label{font-size:14px;color:var(--dim);display:flex;justify-content:space-between}
+select{width:100%;min-height:48px;border-radius:12px;border:0;background:var(--card2);color:var(--ink);font:16px var(--sans);padding:0 12px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:36px}
+.note{font-size:14px;color:var(--dim);line-height:1.45;margin:0}
+
+.show{position:fixed;inset:0;z-index:30;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 24px) max(24px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(24px,env(safe-area-inset-left,0px));font:700 clamp(36px,11vw,88px)/1.1 var(--sans);text-align:center;overflow-wrap:anywhere;cursor:pointer}
+.show small{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);left:0;right:0;font:500 14px var(--sans);opacity:.5}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:40;background:var(--card2);color:var(--ink);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;font-size:15px;max-width:calc(100% - 32px)}
+.toast button{background:none;border:0;color:var(--accent);font:600 15px var(--sans);min-height:36px;padding:0 8px;cursor:pointer}
+.warn{background:#3d2a22;color:#f1c9b6;border-radius:14px;padding:12px 14px;font-size:15px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div>
+      <h1>Meine Stimme</h1>
+      <div class="sub" id="voiceName">Stimme wird geladen …</div>
+    </div>
+    <div class="row" style="gap:4px">
+      <button class="txtbtn" id="editBtn">Bearbeiten</button>
+      <button class="txtbtn" id="setBtn" aria-label="Einstellungen">Stimme</button>
+    </div>
+  </header>
+
+  <div class="warn" id="noTts" hidden>Dieser Browser kann leider nicht vorlesen. Öffne die Seite in Safari auf dem iPhone.</div>
+
+  <section class="compose">
+    <textarea id="txt" placeholder="Tippen, was du sagen willst …" enterkeyhint="send" autocapitalize="sentences"></textarea>
+    <div class="row">
+      <button class="speak" id="speakBtn">Sprechen</button>
+      <button class="ghost" id="showBtn" disabled>Zeigen</button>
+      <button class="ghost" id="saveBtn" disabled>+ Kachel</button>
+    </div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <nav class="seg" id="seg" aria-label="Kategorien"></nav>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div id="sheetWrap" hidden>
+  <div class="sheetbg" id="sheetBg"></div>
+  <div class="sheet" role="dialog" aria-label="Stimme einstellen">
+    <div class="grab"></div>
+    <h2>Stimme <button class="txtbtn" id="sheetDone">Fertig</button></h2>
+    <div class="field">
+      <label for="voiceSel">Stimme</label>
+      <select id="voiceSel"></select>
+    </div>
+    <div class="field">
+      <label for="rate">Tempo <span id="rateV"></span></label>
+      <input type="range" id="rate" min="0.6" max="1.5" step="0.05">
+    </div>
+    <div class="field">
+      <label for="pitch">Tonhöhe <span id="pitchV"></span></label>
+      <input type="range" id="pitch" min="0.6" max="1.6" step="0.05">
+    </div>
+    <button class="ghost" id="testBtn">Probe hören</button>
+    <p class="note">Schönere Stimmen bekommst du auf dem iPhone unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch. Dort „Anna (Erweitert)“ oder eine Premium-Stimme laden, danach diese Seite neu öffnen. Kein Ton? Lautstärke und Stummschalter prüfen.</p>
+  </div>
+</div>
+
+<div class="show" id="show" hidden><span id="showTxt"></span><small>Tippen zum Schließen</small></div>
+<div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="toastBtn">Widerrufen</button></div>
+
+<script>
+{
+const KEY='meineStimme.v1';
+const DEFAULT={cat:0,voice:'',rate:1,pitch:1,hist:[],cats:[
+ {name:'Wichtig',items:['Ich habe gerade keine Stimme.','Moment, ich tippe.','Ja','Nein','Danke!','Bitte','Kannst du das wiederholen?','Alles gut.']},
+ {name:'Ich',items:['Mir geht’s gut.','Ich bin müde.','Ich brauche kurz eine Pause.','Das ist lustig.','Ich verstehe.','Keine Ahnung.','Ich komme gleich.','Ich bin gleich wieder da.']},
+ {name:'Unterwegs',items:['Entschuldigung.','Einen Kaffee, bitte.','Ein Wasser, bitte.','Zahlen, bitte.','Kann ich mit Karte zahlen?','Wo ist die Toilette?','Für mich das Gleiche.','Hier essen, bitte.']},
+ {name:'Eigene',items:[]}
+]};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.cats))S=JSON.parse(JSON.stringify(DEFAULT));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tints=['--c0','--c1','--c2','--c3'];
+const synth=window.speechSynthesis;
+let voices=[],editing=false,liveEl=null,undo=null,toastT;
+
+if(!synth||!window.SpeechSynthesisUtterance)$('noTts').hidden=false;
+
+function loadVoices(){
+  if(!synth)return;
+  voices=synth.getVoices();
+  const de=voices.filter(v=>/^de/i.test(v.lang)),rest=voices.filter(v=>!/^de/i.test(v.lang));
+  const opt=v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`;
+  $('voiceSel').innerHTML=(de.length?`<optgroup label="Deutsch">${de.map(opt).join('')}</optgroup>`:'')+(rest.length?`<optgroup label="Andere Sprachen">${rest.map(opt).join('')}</optgroup>`:'');
+  if(!S.voice||!voices.some(v=>v.name===S.voice)){
+    const pick=de.find(v=>/premium|erweitert|enhanced/i.test(v.name))||de.find(v=>/anna/i.test(v.name))||de[0];
+    if(pick)S.voice=pick.name;
+  }
+  $('voiceSel').value=S.voice;
+  $('voiceName').textContent=voices.length?(S.voice||'Standardstimme'):'Stimme wird beim ersten Antippen geladen';
+}
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices;}
+
+function speak(text,el){
+  text=(text||'').trim();if(!text||!synth)return;
+  if(liveEl)liveEl.classList.remove('live');
+  liveEl=el||null;if(liveEl)liveEl.classList.add('live');
+  const go=()=>{
+    const u=new SpeechSynthesisUtterance(text);
+    const v=voices.find(v=>v.name===S.voice);
+    if(v){u.voice=v;u.lang=v.lang}else u.lang='de-DE';
+    u.rate=S.rate;u.pitch=S.pitch;
+    u.onstart=()=>setBtn(true);
+    u.onend=u.onerror=()=>{setBtn(false);if(liveEl)liveEl.classList.remove('live');liveEl=null};
+    synth.speak(u);
+  };
+  if(synth.speaking||synth.pending){synth.cancel();setTimeout(go,60)}else go();
+  S.hist=[text,...S.hist.filter(h=>h!==text)].slice(0,12);save();renderHist();
+}
+function setBtn(on){const b=$('speakBtn');b.classList.toggle('on',on);b.textContent=on?'Stopp':'Sprechen'}
+
+function renderHist(){
+  $('hist').innerHTML=S.hist.map((h,i)=>`<button class="chip" data-h="${i}">${esc(h)}</button>`).join('');
+  $('hist').hidden=!S.hist.length;
+}
+function renderSeg(){
+  $('seg').innerHTML=S.cats.map((c,i)=>`<button data-c="${i}" aria-pressed="${i===S.cat}">${esc(c.name)}</button>`).join('');
+}
+function renderGrid(){
+  const c=S.cats[S.cat]||S.cats[0];const tint=`var(${tints[S.cat%tints.length]})`;
+  const tiles=c.items.map((t,i)=>`<button class="tile" data-i="${i}" style="background:${tint}"><span class="x" data-del="${i}" aria-label="Löschen">−</span>${esc(t)}</button>`).join('');
+  const add=`<button class="tile add" id="addTile">Text oben eintippen, dann „+ Kachel“</button>`;
+  $('grid').innerHTML=tiles+(editing||!c.items.length?add:'');
+  $('app').classList.toggle('editing',editing);
+}
+function render(){renderSeg();renderGrid();renderHist()}
+
+function toast(msg,undoFn){
+  undo=undoFn;$('toastTxt').textContent=msg;$('toastBtn').hidden=!undoFn;$('toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;undo=null},4000);
+}
+
+// Events
+const txt=$('txt');
+const sync=()=>{const has=!!txt.value.trim();$('showBtn').disabled=!has;$('saveBtn').disabled=!has};
+txt.addEventListener('input',sync);
+txt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();speak(txt.value)}});
+$('speakBtn').addEventListener('click',()=>{
+  if(synth&&synth.speaking){synth.cancel();setBtn(false);return}
+  if(!txt.value.trim()){txt.focus();return}
+  speak(txt.value);
+});
+$('showBtn').addEventListener('click',()=>{$('showTxt').textContent=txt.value.trim();$('show').hidden=false});
+$('show').addEventListener('click',()=>{$('show').hidden=true});
+$('saveBtn').addEventListener('click',()=>{
+  const t=txt.value.trim();if(!t)return;
+  const c=S.cats[S.cat];if(!c.items.includes(t))c.items.push(t);
+  save();renderGrid();toast(`In „${c.name}“ gespeichert`);
+});
+$('hist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-h]');if(!b)return;
+  const t=S.hist[+b.dataset.h];txt.value=t;sync();speak(t);
+});
+$('seg').addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(!b)return;
+  S.cat=+b.dataset.c;save();renderSeg();renderGrid();
+});
+$('grid').addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');
+  if(d&&editing){
+    const c=S.cats[S.cat],i=+d.dataset.del,[t]=c.items.splice(i,1);save();renderGrid();
+    toast('Kachel gelöscht',()=>{c.items.splice(i,0,t);save();renderGrid()});return;
+  }
+  if(e.target.closest('#addTile')){txt.focus();return}
+  const b=e.target.closest('[data-i]');if(!b||editing)return;
+  speak(S.cats[S.cat].items[+b.dataset.i],b);
+});
+$('editBtn').addEventListener('click',()=>{editing=!editing;$('editBtn').textContent=editing?'Fertig':'Bearbeiten';renderGrid()});
+$('toastBtn').addEventListener('click',()=>{if(undo)undo();undo=null;$('toast').hidden=true});
+
+// Sheet
+const openSheet=v=>{$('sheetWrap').hidden=!v;if(v)loadVoices()};
+$('setBtn').addEventListener('click',()=>openSheet(true));
+$('sheetBg').addEventListener('click',()=>openSheet(false));
+$('sheetDone').addEventListener('click',()=>openSheet(false));
+const fmt=v=>(+v).toFixed(2).replace('.',',')+'×';
+const rate=$('rate'),pitch=$('pitch');
+rate.value=S.rate;pitch.value=S.pitch;$('rateV').textContent=fmt(S.rate);$('pitchV').textContent=fmt(S.pitch);
+rate.addEventListener('input',()=>{S.rate=+rate.value;$('rateV').textContent=fmt(S.rate);save()});
+pitch.addEventListener('input',()=>{S.pitch=+pitch.value;$('pitchV').textContent=fmt(S.pitch);save()});
+$('voiceSel').addEventListener('change',e=>{S.voice=e.target.value;$('voiceName').textContent=S.voice;save()});
+$('testBtn').addEventListener('click',()=>speak('Hallo! So klinge ich gerade.'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){openSheet(false);$('show').hidden=true}});
+
+function installAppMeta(){
+  try{
+    const c=document.createElement('canvas');c.width=c.height=512;
+    const x=c.getContext('2d');
+    const g=x.createLinearGradient(0,0,512,512);g.addColorStop(0,'#e29a7a');g.addColorStop(1,'#c4734f');
+    x.fillStyle=g;x.fillRect(0,0,512,512);
+    // Sprechblase
+    x.fillStyle='#1b120d';
+    x.beginPath();x.roundRect(78,120,250,200,56);x.fill();
+    x.beginPath();x.moveTo(120,300);x.lineTo(96,392);x.lineTo(190,310);x.closePath();x.fill();
+    // Drei Textzeilen in der Blase
+    x.fillStyle='#e29a7a';
+    [[118,178,170],[118,214,130],[118,250,150]].forEach(([a,b,w])=>{x.beginPath();x.roundRect(a,b,w,20,10);x.fill()});
+    // Schallwellen
+    x.strokeStyle='#1b120d';x.lineCap='round';x.lineWidth=26;
+    [[70],[128]].forEach(([r])=>{x.beginPath();x.arc(330,220,r,-0.75,0.75);x.stroke()});
+    const url=c.toDataURL('image/png');
+    $('appIcon').href=url;$('favIcon').href=url;
+    const man={name:'Meine Stimme',short_name:'Stimme',display:'standalone',orientation:'portrait',
+      background_color:'#161412',theme_color:'#161412',start_url:location.href.split('#')[0],
+      icons:[{src:url,sizes:'512x512',type:'image/png',purpose:'any'}]};
+    const l=document.createElement('link');l.rel='manifest';
+    l.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+    document.head.appendChild(l);
+  }catch(e){}
+}
+installAppMeta();
+render();sync();
+}
+</script>
+</body>
+</html>
